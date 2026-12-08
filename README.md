@@ -73,3 +73,75 @@ Before diving into development, familiarize yourself with the following files:
 - [dags/final_project.py](dags/final_project.py)
 
 Now you're ready to embark on this exciting journey into the world of Data Pipelines with Airflow!
+
+## Implementation Notes
+
+### Local environment setup
+This project was created using my personal laptop, not the provided workspace.
+In order to make this work, I had to install a few things.
+
+My setup is
+- MacBook Pro, with Apple Silicon M5 processor running macOS Golden Gate 27.2.1.
+- Installed container tools
+  - Docker and Docker compose (CLI tools)
+  - Colima as a container runtime (drop-in replacement for Docker Desktop, which I prefer not to use).
+  ```bash
+  brew install docker docker-compose colima
+  ```
+- Set up Colima resources
+  ```bash
+  colima start --edit
+  ```
+  Then changed
+  ```
+  cpu: 4
+  disk: 100
+  memory: 8
+  ```
+  and restarted to apply the changes
+  ```bash
+  colima restart
+  ```
+- Installed AWS CLI
+  ```bash
+  brew install awscli
+  ```
+  I used the CLI to copy the song data from the project bucket to my personal bucket, since CloudShell would time out after a while.
+
+### Prerequisites
+1. **Redshift Serverless:** a standard workgroup (not the *Express* configuration, which doesn't support persistent tables).
+2. **Tables:** run `create_tables.sql` against the `dev` database before the first DAG run.
+3. **S3 source data:** copied from `s3://udacity-dend` into a bucket in the same region as Redshift (`us-east-1`):
+   ```
+   s3://airflow-cristian-meneses-01/
+   ├── log-data/            # user activity events (JSON)
+   ├── song-data/           # song metadata (JSON)
+   └── log_json_path.json   # JSONPaths mapping for the event files
+   ```
+4. **Airflow connections** (Admin → Connections):
+
+   | Conn Id | Type | Purpose |
+   |---|---|---|
+   | `aws_credentials` | Amazon Web Services | IAM user keys Redshift uses to read S3 during `COPY` |
+   | `redshift` | Amazon Redshift | Workgroup endpoint, port `5439`, database `dev` |
+
+### Operators
+| Operator | Purpose | Key parameters |
+|---|---|---|
+| `StageToRedshiftOperator` | `COPY` JSON files from S3 into a staging table | `table`, `s3_bucket`, `s3_key` (templated), `json_path`, `region`, `truncate` |
+| `LoadFactOperator` | Append the results of a `SELECT` into a fact table | `table`, `sql` |
+| `LoadDimensionOperator` | Load a dimension table | `table`, `sql`, `mode` (`truncate-insert` or `append`) |
+| `DataQualityOperator` | Run SQL tests and fail on any mismatch | `tests`: list of `{sql, expected, comparison}` |
+
+### DAG
+- Runs hourly, `catchup=False`, 3 retries every 5 minutes, no dependency on past runs.
+- Data quality checks: every table has rows, and no NULLs in its key column.
+
+### Notes
+- `songplays` is append-only, so each run adds rows. Truncate it manually for a clean reload.
+- The provided SQL in `helpers/sql_queries.py` is used unchanged, so some tables contain duplicate
+  keys from the source dataset (e.g. users who changed between free and paid).
+- After changing anything under `plugins/`, restart the Airflow containers so the new code gets loaded.
+  ```bash
+  docker-compose restart
+  ```
