@@ -11,6 +11,15 @@ from helpers import SqlQueries
 S3_BUCKET = 'airflow-cristian-meneses-01'
 S3_REGION = 'us-east-1'
 
+# Tables checked by the data quality task, mapped to their key column
+KEY_COLUMNS = {
+    'songplays': 'playid',
+    'users': 'userid',
+    'songs': 'songid',
+    'artists': 'artistid',
+    'time': 'start_time',
+}
+
 default_args = {
     'owner': 'udacity',
     'start_date': pendulum.datetime(2026, 12, 1, tz='UTC'),
@@ -98,8 +107,18 @@ def final_project():
         mode='truncate-insert',
     )
 
+    # Check every loaded table has rows and no NULLs in its key column
     run_quality_checks = DataQualityOperator(
         task_id='Run_data_quality_checks',
+        redshift_conn_id='redshift',
+        tests=[
+            # For every table in KEY_COLUMNS, validate rows > 0
+            *[{'sql': f'SELECT COUNT(*) FROM {table}', 'expected': 0, 'comparison': '>'}
+              for table in KEY_COLUMNS],
+            # For every table in KEY_COLUMNS, validate NULLS(column) == 0
+            *[{'sql': f'SELECT COUNT(*) FROM {table} WHERE {column} IS NULL', 'expected': 0, 'comparison': '=='}
+              for table, column in KEY_COLUMNS.items()],
+        ],
     )
 
     end_operator = EmptyOperator(task_id='Stop_execution')
