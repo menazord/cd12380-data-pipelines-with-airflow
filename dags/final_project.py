@@ -55,8 +55,12 @@ def final_project():
         region=S3_REGION,
     )
 
+    # Load the songplays fact table from both songs and events staging tables
     load_songplays_table = LoadFactOperator(
         task_id='Load_songplays_fact_table',
+        redshift_conn_id='redshift',
+        table='songplays',
+        sql=SqlQueries.songplay_table_insert,
     )
 
     load_user_dimension_table = LoadDimensionOperator(
