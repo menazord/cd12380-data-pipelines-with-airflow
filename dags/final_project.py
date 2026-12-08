@@ -8,6 +8,9 @@ from operators import (StageToRedshiftOperator, LoadFactOperator,
                        LoadDimensionOperator, DataQualityOperator)
 from helpers import SqlQueries
 
+S3_BUCKET = 'airflow-cristian-meneses-01'
+S3_REGION = 'us-east-1'
+
 default_args = {
     'owner': 'udacity',
     'start_date': pendulum.datetime(2026, 12, 1, tz='UTC'),
@@ -28,12 +31,28 @@ def final_project():
 
     start_operator = EmptyOperator(task_id='Begin_execution')
 
+    # Load event data from S3 to RedShift
     stage_events_to_redshift = StageToRedshiftOperator(
         task_id='Stage_events',
+        redshift_conn_id='redshift',
+        aws_credentials_id='aws_credentials',
+        table='staging_events',
+        s3_bucket=S3_BUCKET,
+        s3_key='log-data',
+        json_path=f's3://{S3_BUCKET}/log_json_path.json',
+        region=S3_REGION,
     )
 
+    # Load song data from S3 to RedShift
     stage_songs_to_redshift = StageToRedshiftOperator(
         task_id='Stage_songs',
+        redshift_conn_id='redshift',
+        aws_credentials_id='aws_credentials',
+        table='staging_songs',
+        s3_bucket=S3_BUCKET,
+        s3_key='song-data',
+        json_path='auto',
+        region=S3_REGION,
     )
 
     load_songplays_table = LoadFactOperator(
