@@ -63,20 +63,39 @@ def final_project():
         sql=SqlQueries.songplay_table_insert,
     )
 
+    # Load the dimension tables.
+    # Using mode='truncate-insert' will replace table contents on every run.
+    # Switch to mode='append' to keep existing rows.
     load_user_dimension_table = LoadDimensionOperator(
         task_id='Load_user_dim_table',
+        redshift_conn_id='redshift',
+        table='users',
+        sql=SqlQueries.user_table_insert,
+        mode='truncate-insert',
     )
 
     load_song_dimension_table = LoadDimensionOperator(
         task_id='Load_song_dim_table',
+        redshift_conn_id='redshift',
+        table='songs',
+        sql=SqlQueries.song_table_insert,
+        mode='truncate-insert',
     )
 
     load_artist_dimension_table = LoadDimensionOperator(
         task_id='Load_artist_dim_table',
+        redshift_conn_id='redshift',
+        table='artists',
+        sql=SqlQueries.artist_table_insert,
+        mode='truncate-insert',
     )
 
     load_time_dimension_table = LoadDimensionOperator(
         task_id='Load_time_dim_table',
+        redshift_conn_id='redshift',
+        table='time',
+        sql=SqlQueries.time_table_insert,
+        mode='truncate-insert',
     )
 
     run_quality_checks = DataQualityOperator(
